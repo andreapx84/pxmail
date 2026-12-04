@@ -4,8 +4,8 @@ export default {
     const sender = message.from;
 
     const baseDestinations: string[] = [
-      "lusibenav7938@yahoo.com",
-      "sandragonza80@yahoo.com"
+      "melisatrini9@gmail.com",
+      "annmaryy532@gmail.com"
     ];
 
     let extraDestinations: string[] = [];
