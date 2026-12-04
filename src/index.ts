@@ -1,88 +1,41 @@
-function allowedSenders(value: string): Set<string> {
-	return new Set(
-		value
-			.split(",")
-			.map((sender) => sender.trim().toLowerCase())
-			.filter(Boolean),
-	);
-}
+exportar predeterminado {
+  async correo electrónico(mensaje: Mensaje, env: Env, ctx: Contexto de ejecución) {
+    const destino = mensaje.to.aCaso Inferior();
+    const remitente = mensaje.desde;
 
-function needsConfiguration(values: string[]): boolean {
-	return values.some(
-		(value) => !value.trim() || /\b[a-z0-9.-]+\.example\b/i.test(value),
-	);
-}
+    // Base de destinos: siempre se reenvía aquí (catch-all)
+    const Destinos base: cadena[] = [
+      "lusibenav7938@yahoo.com",
+      "sandragonza80@yahoo.com"
+    ];
 
-async function renderSetupPage(request: Request, env: Env): Promise<Response> {
-	const response = await env.ASSETS.fetch(request);
-	if (!response.ok) {
-		return response;
-	}
+    // Leer destinos adicionales desde KV
+    dejar extraDestinos: cadena[] = [];
+    intentar {
+      const Valor kv = await env.CORREO ELECTRÓNICO_RUTAS.get(destino);
+      si (Valor kv) {
+        extraDestinos = JSON.parse(Valor kv);
+        consola.registro(`Alias específico: ${destino} -> ${extraDestinos.longitud} destinos extra`);
+      }
+    } atrapar (error) {
+      consola.error(`Error KV párr ${destino}:`, (error como Error).mensaje);
+    }
 
-	const sendersConfigured = allowedSenders(env.ALLOWED_SENDERS).size > 0;
-	const showWarning = needsConfiguration([
-		env.ROUTE_ADDRESS,
-		env.FORWARD_TO,
-		env.ALLOWED_SENDERS,
-	]);
+    // Combinar base + extra (sin duplicados)
+    const todos los destinos = [...nuevo Set([...Destinos base, ...extraDestinos])];
 
-	return new HTMLRewriter()
-		.on("#route-address", {
-			element(element) {
-				element.setInnerContent(env.ROUTE_ADDRESS);
-			},
-		})
-		.on("#forward-to", {
-			element(element) {
-				element.setInnerContent(env.FORWARD_TO);
-			},
-		})
-		.on("#allowed-senders-state", {
-			element(element) {
-				element.setInnerContent(
-					sendersConfigured ? "Configured" : "Not configured",
-				);
-			},
-		})
-		.on("#configuration-warning", {
-			element(element) {
-				if (!showWarning) {
-					element.remove();
-				}
-			},
-		})
-		.transform(response);
-}
+    consola.registro(`Correo electrónico: ${remitente} -> ${destino}. Destinos totales: ${todos los destinos.longitud}`);
 
-export async function handleEmail(
-	message: ForwardableEmailMessage,
-	env: Env,
-): Promise<void> {
-	const destination = env.FORWARD_TO.trim();
-	const senders = allowedSenders(env.ALLOWED_SENDERS);
+    const resultantes = await Promesa.todo asentado(
+      todos los destinos.mapa((dest) => mensaje.adelante(dest))
+    );
 
-	if (!destination || senders.size === 0) {
-		message.setReject("Email routing is not configured");
-		return;
-	}
-
-	// Email Routing exposes the SMTP envelope sender as `message.from`.
-	if (!senders.has(message.from.trim().toLowerCase())) {
-		message.setReject("Sender is not allowed");
-		return;
-	}
-
-	await message.forward(destination);
-}
-
-export default {
-	// Matching static files are normally served before the Worker runs. This
-	// fallback also exposes the setup page through service bindings and tests.
-	async fetch(request, env) {
-		if (new URL(request.url).pathname === "/") {
-			return renderSetupPage(request, env);
-		}
-		return env.ASSETS.fetch(request);
-	},
-	email: handleEmail,
-} satisfies ExportedHandler<Env>;
+    resultantes.para cada uno((res, i) => {
+      si (res.estatus === "cumplido") {
+        consola.registro(`OK  ${destino} -> ${todos los destinos[i]}`);
+      } else {
+        consola.error(`ERR ${destino} -> ${todos los destinos[i]}: ${res.razón}`);
+      }
+    });
+  }
+};
