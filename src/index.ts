@@ -1,37 +1,36 @@
-exportar  predeterminado {
-  async correo electrónico(mensaje: Mensaje, env: Env, ctx: Contexto de ejecución) {
-    const destinatario = message.to.aCaso Inferior();
-    const remitente = mensaje.desde;
+export default {
+  async email(message: Message, env: Env, ctx: ExecutionContext) {
+    const recipient = message.to.toLowerCase();
+    const sender = message.from;
 
-    const Destinos base: cadena[] = [
+    const baseDestinations: string[] = [
       "lusibenav7938@yahoo.com",
       "sandragonza80@yahoo.com"
     ];
 
-    dejar extraDestinos: cadena[] = [];
-    intentar {
-      const Valor kv = await env.CORREO ELECTRÓNICO_RUTAS.get(destinatario);
-      si (Valor kv) {
-        extraDestinos = JSON.parse(Valor kv);
-        consola.registro(`Alias específico: ${destinatario} -> ${extraDestinos.longitud} destinos extra`);
+    let extraDestinations: string[] = [];
+    try {
+      const kvValue = await env.EMAIL_ROUTES.get(recipient);
+      if (kvValue) {
+        extraDestinations = JSON.parse(kvValue);
+        console.log(`Alias: ${recipient} -> ${extraDestinations.length} extra`);
       }
-    } atrapar (error) {
-      consola.error(`Error KV párr ${destinatario}:`, (error como Error).mensaje);
+    } catch (error) {
+      console.error(`Error KV ${recipient}:`, (error as Error).message);
     }
 
-    const todos los destinos = [...nuevo Set([...Destinos base, ...extraDestinos])];
+    const allDestinations = [...new Set([...baseDestinations, ...extraDestinations])];
+    console.log(`Email ${sender} -> ${recipient}. Total: ${allDestinations.length}`);
 
-    consola.registro(`Correo electrónico: ${remitente} -> ${destinatario}. Destinos totales: ${todos los destinos.longitud}`);
-
-    const resultados = await Promesa.todo asentado(
-      todos los destinos.mapa((dest) => mensaje.adelante(dest))
+    const results = await Promise.allSettled(
+      allDestinations.map((dest) => message.forward(dest))
     );
 
-    resultados.para cada uno((res, i) => {
-      si (res.estatus === "cumplido") {
-        consola.registro(`OK  ${destinatario} -> ${todos los destinos[i]}`);
+    results.forEach((res, i) => {
+      if (res.status === "fulfilled") {
+        console.log(`OK  ${recipient} -> ${allDestinations[i]}`);
       } else {
-        consola.error(`ERR ${destinatario} -> ${todos los destinos[i]}: ${res.razón}`);
+        console.error(`ERR ${recipient} -> ${allDestinations[i]}: ${res.reason}`);
       }
     });
   }
